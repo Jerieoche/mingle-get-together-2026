@@ -1,0 +1,1590 @@
+{
+  "name": "telegram-checkin-workflow.json",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -848,
+        -16
+      ],
+      "id": "9d0d0778-e2d7-453b-9228-f0eb7eba5f6e",
+      "name": "Telegram Trigger",
+      "webhookId": "254aa501-cbec-4e8f-8967-0533e19bd876"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst ADMIN_IDS = [\n  \"6143953166\",\n  \"7473985338\"\n];\n\nconst message = $input.first().json.message;\n\nconst userId = String(message.from.id);\nconst chatId = message.chat.id;\nconst text = (message.text || \"\").trim();\n\nconst command = text.split(/\\s+/)[0].toLowerCase();\n\nconst isAdmin = ADMIN_IDS.includes(userId);\n\n// Identify message type\nlet department = \"checkin\";\nlet submission_type = \"unknown\";\nlet guest_name = \"\";\nlet guest_email = \"\";\n\nif (command === \"/start\") {\n  department = \"welcome\";\n} \nelse if (command === \"/checkin\") {\n  submission_type = \"request_email\";\n}\nelse if (command === \"/manual\") {\n  submission_type = \"request_name_email\";\n}\nelse {\n  const emailMatch = text.match(\n    /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i\n  );\n\n  if (emailMatch) {\n    guest_email = emailMatch[0].toLowerCase();\n\n    const remainingText = text\n      .replace(emailMatch[0], \"\")\n      .replace(/name:/i, \"\")\n      .trim();\n\n    if (remainingText) {\n      guest_name = remainingText;\n      submission_type = \"manual\";\n    } else {\n      submission_type = \"email\";\n    }\n  }\n}\n\nreturn [{\n  json: {\n    chat_id: chatId,\n    user_id: userId,\n    first_name: message.from.first_name,\n    text,\n    command,\n    is_admin: isAdmin,\n    department,\n    submission_type,\n    guest_name,\n    guest_email\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -624,
+        -16
+      ],
+      "id": "4237409c-454c-4878-ba4d-326dec1dd51e",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "1098197b-e1a3-416e-b403-3698c8e4c878",
+              "leftValue": "={{ $json.is_admin }}",
+              "rightValue": "Access granted",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -400,
+        -16
+      ],
+      "id": "f5481af2-20e1-4d17-8520-ae68ffa145a9",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "=🎉 **Welcome {{ $('Telegram Trigger').item.json.message.from.first_name.split(' ')[0] }} to Mingle Get Together 2026!**\n\nYou're connected to the event check-in system.\n\nTo check in a guest, simply enter their registered email address.\n\nIf the guest is not registered, the bot will ask you to provide their full name and email address for manual check-in.\n\n**Mingle Get Together 2026**",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        48,
+        0
+      ],
+      "id": "7a740df2-51af-4822-a829-44ec6bc176a7",
+      "name": "Send a text message",
+      "webhookId": "21c069bf-2f6e-40b0-8416-d0204434ee00",
+      "credentials": {
+        "telegramApi": {
+          "id": "soXqcv7feF3yZlrc",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.department }}",
+                    "rightValue": "welcome",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "dfec1d4d-034f-4f21-a98d-09dc9537d068"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "welcome"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "6ca41967-351b-470a-85a3-23c79c797a73",
+                    "leftValue": "={{ $json.submission_type }}",
+                    "rightValue": "=email",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "checkin"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "4c1ffb67-e8cb-4556-b1df-bf9c2e3f3d1e",
+                    "leftValue": "={{ $json.submission_type }}",
+                    "rightValue": "manual",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": "={{ $json.department }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        -176,
+        80
+      ],
+      "id": "0545d869-7667-434d-8cda-102e36693ecd",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "",
+          "cachedResultUrl": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "",
+          "cachedResultUrl": ""
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        48,
+        192
+      ],
+      "id": "c98bbe1f-51f4-4cf0-bad9-952ca1dd4bf9",
+      "name": "Get row(s) in sheet",
+      "alwaysOutputData": true,
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w",
+          "mode": "list",
+          "cachedResultName": "Mingle Get Together",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1810370433,
+          "mode": "list",
+          "cachedResultName": "Dashboard",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w/edit#gid=1810370433"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        496,
+        -96
+      ],
+      "id": "e7a0508b-5f4a-46a4-99e8-c9930739e36b",
+      "name": "Get row(s) in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "B53Du3EmJ7QC7qan",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w",
+          "mode": "list",
+          "cachedResultName": "Mingle Get Together",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Attendees",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "check-in Status\t": "Checked In",
+            "email": "={{ $('Get row(s) in sheet').item.json.email }}",
+            "team": "={{ $json.assigned_team }}",
+            "check-in time\t": "={{ $now.format('hh:mm:ss') }}"
+          },
+          "matchingColumns": [
+            "email"
+          ],
+          "schema": [
+            {
+              "id": "guest_id",
+              "displayName": "guest_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "first_name",
+              "displayName": "first_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_name",
+              "displayName": "last_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "phone_number",
+              "displayName": "phone_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "team",
+              "displayName": "team",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "check-in Status\t",
+              "displayName": "check-in Status\t",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "check-in time\t",
+              "displayName": "check-in time\t",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        944,
+        -96
+      ],
+      "id": "f4ea1ccf-87c1-4513-91b5-fc67cb296055",
+      "name": "Update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "B53Du3EmJ7QC7qan",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "You're Checked In! Welcome to Mingle Get Together 2026 🎉",
+        "message": "=\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Mingle Get Together 2026 - Check-in Confirmed</title>\n</head>\n\n<body style=\"margin:0; padding:0; background-color:#100D18; font-family:Arial, Helvetica, sans-serif;\">\n\n  <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"\n    style=\"background-color:#100D18; padding:16px 10px;\">\n    <tr>\n      <td align=\"center\">\n\n        <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"\n          style=\"max-width:520px; background-color:#1B1627; border:1px solid #30263F; border-radius:16px; overflow:hidden;\">\n\n          <!-- HEADER -->\n          <tr>\n            <td align=\"center\" style=\"padding:20px 24px 10px;\">\n\n              <!-- MINGLE LOGO -->\n              <img\n                src=\"https://i.ibb.co/NgdnBgrL/IMG-20261126-WA0000.jpg\"\n                alt=\"Mingle\"\n                width=\"72\"\n                height=\"72\"\n                style=\"display:block; width:72px; height:72px; object-fit:contain; border:0; border-radius:50%; margin:0 auto 12px;\"\n              >\n\n              <h1 style=\"margin:0; color:#FFFFFF; font-size:20px; line-height:26px; font-weight:700; letter-spacing:1.2px;\">\n                MINGLE GET TOGETHER 2026\n              </h1>\n\n            </td>\n          </tr>\n\n          <!-- CONFIRMATION -->\n          <tr>\n            <td align=\"center\" style=\"padding:8px 24px 17px;\">\n\n              <!-- CHECKMARK -->\n              <table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\">\n                <tr>\n                  <td align=\"center\" valign=\"middle\"\n                    style=\"width:42px; height:42px; background-color:#183B2E; border-radius:50%; color:#75D9A5; font-size:23px; font-weight:bold;\">\n                    &#10003;\n                  </td>\n                </tr>\n              </table>\n\n              <!-- STATUS LABEL -->\n              <table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin-top:10px;\">\n                <tr>\n                  <td align=\"center\"\n                    style=\"background-color:#183B2E; border:1px solid #286346; border-radius:5px; padding:7px 17px; color:#80DDAA; font-size:10px; line-height:15px; font-weight:700; letter-spacing:1.4px;\">\n                    CHECK-IN CONFIRMED\n                  </td>\n                </tr>\n              </table>\n\n            </td>\n          </tr>\n\n          <!-- PERSONAL MESSAGE -->\n          <tr>\n            <td style=\"padding:0 26px 17px;\">\n\n              <p style=\"margin:0 0 9px; color:#FFFFFF; font-size:15px; line-height:22px;\">\n                Hi {{ $('Get row(s) in sheet').item.json.name.split(' ')[0] }},\n              </p>\n\n              <p style=\"margin:0 0 7px; color:#E4DDEB; font-size:14px; line-height:21px;\">\n                We're glad you made it!\n              </p>\n\n              <p style=\"margin:0; color:#C9C0D3; font-size:14px; line-height:21px;\">\n                Your check-in was successful, and we're excited to have you at Mingle Get Together 2026.\n              </p>\n\n            </td>\n          </tr>\n\n          <!-- TEAM ASSIGNMENT -->\n          <tr>\n            <td style=\"padding:0 22px 18px;\">\n\n              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"\n                style=\"background-color:#302342; border:1px solid #59436F; border-radius:12px;\">\n                <tr>\n                  <td align=\"center\" style=\"padding:16px 16px;\">\n\n                    <p style=\"margin:0 0 7px; color:#C7B2E9; font-size:10px; line-height:14px; font-weight:700; letter-spacing:1.8px;\">\n                      YOUR TEAM ASSIGNMENT\n                    </p>\n\n                    <h2 style=\"margin:0 0 7px; color:#FFFFFF; font-size:25px; line-height:30px; font-weight:700;\">\n                      {{ $json.team }}\n                    </h2>\n\n                    <p style=\"margin:0; color:#D5CADD; font-size:13px; line-height:19px;\">\n                      You've been assigned to {{ $json.team }} for today's games and activities.\n                    </p>\n\n                  </td>\n                </tr>\n              </table>\n\n            </td>\n          </tr>\n\n          <!-- CLOSING MESSAGE -->\n          <tr>\n            <td align=\"center\" style=\"padding:0 26px 20px;\">\n\n              <p style=\"margin:0 0 9px; color:#D5CADD; font-size:13px; line-height:20px;\">\n                Get ready to meet new people, connect, have fun and make some great memories.\n              </p>\n\n              <p style=\"margin:0 0 13px; color:#D5CADD; font-size:13px; line-height:20px;\">\n                We hope you have an amazing time at Mingle!\n              </p>\n\n              <p style=\"margin:0; color:#FFFFFF; font-size:14px; line-height:20px; font-weight:700;\">\n                The Mingle Team\n              </p>\n\n            </td>\n          </tr>\n\n          <!-- FOOTER -->\n          <tr>\n            <td align=\"center\" style=\"padding:15px 18px; background-color:#15101F; border-top:1px solid #30263F;\">\n\n              <p style=\"margin:0 0 6px; color:#BDA7D8; font-size:10px; line-height:15px; font-weight:700; letter-spacing:1.5px;\">\n                IF YOU LOVE THE META, LET'S MINGLE.\n              </p>\n\n              <p style=\"margin:0; color:#847991; font-size:10px; line-height:15px;\">\n                MINGLE GET TOGETHER 2026\n              </p>\n\n            </td>\n          </tr>\n\n        </table>\n\n      </td>\n    </tr>\n  </table>\n\n</body>\n</html>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1168,
+        -96
+      ],
+      "id": "ca6986ab-b135-40a4-a316-e39446269510",
+      "name": "Send a message",
+      "webhookId": "bfdc028b-1422-42b5-9640-f90aa368c469"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w",
+          "mode": "list",
+          "cachedResultName": "Mingle Get Together",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1810370433,
+          "mode": "list",
+          "cachedResultName": "Dashboard",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w/edit#gid=1810370433"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Metric": "Next Team Number",
+            "Total": "={{ $('Code in JavaScript1').item.json.next_team_number }}",
+            "row_number": 5
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "Metric",
+              "displayName": "Metric",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Total",
+              "displayName": "Total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1392,
+        -96
+      ],
+      "id": "5dbbe546-16b0-4ca7-a87f-d0c2526848a6",
+      "name": "Update row in sheet1",
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "B53Du3EmJ7QC7qan",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w",
+          "mode": "list",
+          "cachedResultName": "Mingle Get Together",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1810370433,
+          "mode": "list",
+          "cachedResultName": "Dashboard",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w/edit#gid=1810370433"
+        },
+        "filtersUI": {
+          "values": []
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1616,
+        -96
+      ],
+      "id": "ca7e9344-ac1d-4f0a-a3d8-037ea2b0b8dd",
+      "name": "Google Sheets",
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "B53Du3EmJ7QC7qan",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json['check-in Status\t'] }}",
+                    "rightValue": "Not Checked In",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "46f9c7f5-412c-40c1-9521-14f49f925d27"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Check in"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "493d8457-ee05-4d7c-9216-c070b3bc0f24",
+                    "leftValue": "={{ $json['check-in Status\t'] }}",
+                    "rightValue": "Checked In",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Duplicate"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        272,
+        176
+      ],
+      "id": "abf083a8-b30f-4528-a5e0-e8b589e137de",
+      "name": "Switch1"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst teams = [\n  \"BALLERS\",\n  \"RAGE BAITERS\",\n  \"PARKER LEE\",\n  \"EL NINO\"\n];\n\n// Get all rows from Google Sheets\nconst rows = $('Get row(s) in sheet1').all();\n\n// Find the counter row\nconst counterRow = rows.find(\n  item => item.json.Metric === \"Next Team Number\"\n);\n\nconst currentNumber = Number(counterRow?.json.Total ?? 0);\n\n// Assign team\nconst assignedTeam = teams[currentNumber];\n\n// Calculate next number\nconst nextNumber = (currentNumber + 1) % teams.length;\n\nreturn [{\n  json: {\n    assigned_team: assignedTeam,\n    next_team_number: nextNumber\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        -96
+      ],
+      "id": "6e8bdca5-9479-4299-a2d1-dd75e9a70cfb",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Switch').item.json.chat_id }}",
+        "text": "=✅ <b>CHECK-IN SUCCESSFUL</b>\n\n👤 <b>{{ $('Get row(s) in sheet').item.json.name }}</b>\n📧 {{ $('Get row(s) in sheet').item.json.email }}\n👥 <b>Assigned Team:</b> {{ $('Code in JavaScript1').item.json.assigned_team }}\n\n━━━━━━━━━━━━━━\n\n<b>MINGLE GET TOGETHER 2026</b>\n\n👥 Registered: {{ $('Google Sheets').all().find(item => item.json.Metric === 'Total Registered').json.Total }}\n✅ Checked In: {{ $('Google Sheets').all().find(item => item.json.Metric === 'Total Checked In').json.Total }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1840,
+        -96
+      ],
+      "id": "56a0fb49-543d-4f5e-9fb4-4f734100e895",
+      "name": "Send a text message1",
+      "webhookId": "21c069bf-2f6e-40b0-8416-d0204434ee00",
+      "executeOnce": true,
+      "credentials": {
+        "telegramApi": {
+          "id": "soXqcv7feF3yZlrc",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Switch').item.json.chat_id }}",
+        "text": "=⚠️ <b>ALREADY CHECKED IN</b>\n\n👤 <b>{{ $('Get row(s) in sheet').item.json.name }}</b>\n📧 {{ $('Get row(s) in sheet').item.json.email }}\n\nThis guest has already been checked in.\n\n<b>MINGLE GET TOGETHER 2026</b>\n\n",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        496,
+        96
+      ],
+      "id": "2d784bd0-a0b4-4912-9734-df4324a3570d",
+      "name": "Send a text message2",
+      "webhookId": "21c069bf-2f6e-40b0-8416-d0204434ee00",
+      "executeOnce": true,
+      "credentials": {
+        "telegramApi": {
+          "id": "soXqcv7feF3yZlrc",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Switch').item.json.chat_id }}",
+        "text": "=❌ <b>NO REGISTRATION FOUND</b>\n\n📧 Email: {{ $json.guest_email }}\n\nThis email is not registered for Mingle Get Together 2026.\n\nPlease enter the guest's full name and email address together to proceed with manual check-in.\n\n<b>Example:</b>\nSamuel\nsamuel@example.com\n\n━━━━━━━━━━━━━━\n\n<b>MINGLE GET TOGETHER 2026</b>",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        496,
+        288
+      ],
+      "id": "17b31ad4-c577-4e42-bdea-b34b8fb4119c",
+      "name": "Send a text message3",
+      "webhookId": "21c069bf-2f6e-40b0-8416-d0204434ee00",
+      "executeOnce": true,
+      "credentials": {
+        "telegramApi": {
+          "id": "soXqcv7feF3yZlrc",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w",
+          "mode": "list",
+          "cachedResultName": "Mingle Get Together",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Attendees",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "email",
+              "lookupValue": "={{ $json.guest_email }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        48,
+        656
+      ],
+      "id": "985ba0b2-ddf1-4123-abf4-b332ffaa5bad",
+      "name": "Get row(s) in sheet2",
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "B53Du3EmJ7QC7qan",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "f9c27804-e10d-496f-b142-f39e6cab15b3",
+              "leftValue": "={{ $json.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        272,
+        656
+      ],
+      "id": "cd6b15f3-3c7e-4d5f-8d2b-ac9ae53bb844",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w",
+          "mode": "list",
+          "cachedResultName": "Mingle Get Together",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Attendees",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "first_name": "={{ $('Code in JavaScript').item.json.guest_name }}",
+            "email": "={{ $('Code in JavaScript').item.json.guest_email }}",
+            "name": "={{ $('Code in JavaScript').item.json.guest_name }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "guest_id",
+              "displayName": "guest_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "first_name",
+              "displayName": "first_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_name",
+              "displayName": "last_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone_number",
+              "displayName": "phone_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "team",
+              "displayName": "team",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "check-in Status\t",
+              "displayName": "check-in Status\t",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "check-in time\t",
+              "displayName": "check-in time\t",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        496,
+        672
+      ],
+      "id": "acead435-5a9b-4bf4-9065-6403f16ae386",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "B53Du3EmJ7QC7qan",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w",
+          "mode": "list",
+          "cachedResultName": "Mingle Get Together",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1810370433,
+          "mode": "list",
+          "cachedResultName": "Dashboard",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w/edit#gid=1810370433"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        720,
+        672
+      ],
+      "id": "61764060-5773-4402-983e-1d2d316dcc14",
+      "name": "Get row(s) in sheet3",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "B53Du3EmJ7QC7qan",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w",
+          "mode": "list",
+          "cachedResultName": "Mingle Get Together",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Attendees",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "check-in Status\t": "Checked In",
+            "email": "={{ $('Code in JavaScript').item.json.guest_email }}",
+            "team": "={{ $json.assigned_team }}",
+            "check-in time\t": "={{ $now.format('hh:mm:ss') }}"
+          },
+          "matchingColumns": [
+            "email"
+          ],
+          "schema": [
+            {
+              "id": "guest_id",
+              "displayName": "guest_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "first_name",
+              "displayName": "first_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_name",
+              "displayName": "last_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "phone_number",
+              "displayName": "phone_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "team",
+              "displayName": "team",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "check-in Status\t",
+              "displayName": "check-in Status\t",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "check-in time\t",
+              "displayName": "check-in time\t",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1168,
+        672
+      ],
+      "id": "144acf3d-4092-4868-892d-bdb50a2e7057",
+      "name": "Update row in sheet2",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "B53Du3EmJ7QC7qan",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "You're Checked In! Welcome to Mingle Get Together 2026 🎉",
+        "message": "=\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Mingle Get Together 2026 - Check-in Confirmed</title>\n</head>\n\n<body style=\"margin:0; padding:0; background-color:#100D18; font-family:Arial, Helvetica, sans-serif;\">\n\n  <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"\n    style=\"background-color:#100D18; padding:16px 10px;\">\n    <tr>\n      <td align=\"center\">\n\n        <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"\n          style=\"max-width:520px; background-color:#1B1627; border:1px solid #30263F; border-radius:16px; overflow:hidden;\">\n\n          <!-- HEADER -->\n          <tr>\n            <td align=\"center\" style=\"padding:20px 24px 10px;\">\n\n              <!-- MINGLE LOGO -->\n              <img\n                src=\"https://i.ibb.co/NgdnBgrL/IMG-20261126-WA0000.jpg\"\n                alt=\"Mingle\"\n                width=\"72\"\n                height=\"72\"\n                style=\"display:block; width:72px; height:72px; object-fit:contain; border:0; border-radius:50%; margin:0 auto 12px;\"\n              >\n\n              <h1 style=\"margin:0; color:#FFFFFF; font-size:20px; line-height:26px; font-weight:700; letter-spacing:1.2px;\">\n                MINGLE GET TOGETHER 2026\n              </h1>\n\n            </td>\n          </tr>\n\n          <!-- CONFIRMATION -->\n          <tr>\n            <td align=\"center\" style=\"padding:8px 24px 17px;\">\n\n              <!-- CHECKMARK -->\n              <table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\">\n                <tr>\n                  <td align=\"center\" valign=\"middle\"\n                    style=\"width:42px; height:42px; background-color:#183B2E; border-radius:50%; color:#75D9A5; font-size:23px; font-weight:bold;\">\n                    &#10003;\n                  </td>\n                </tr>\n              </table>\n\n              <!-- STATUS LABEL -->\n              <table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin-top:10px;\">\n                <tr>\n                  <td align=\"center\"\n                    style=\"background-color:#183B2E; border:1px solid #286346; border-radius:5px; padding:7px 17px; color:#80DDAA; font-size:10px; line-height:15px; font-weight:700; letter-spacing:1.4px;\">\n                    CHECK-IN CONFIRMED\n                  </td>\n                </tr>\n              </table>\n\n            </td>\n          </tr>\n\n          <!-- PERSONAL MESSAGE -->\n          <tr>\n            <td style=\"padding:0 26px 17px;\">\n\n              <p style=\"margin:0 0 9px; color:#FFFFFF; font-size:15px; line-height:22px;\">\n                Hi {{ $('Append row in sheet').item.json.first_name.split(' ')[0] }},\n              </p>\n\n              <p style=\"margin:0 0 7px; color:#E4DDEB; font-size:14px; line-height:21px;\">\n                We're glad you made it!\n              </p>\n\n              <p style=\"margin:0; color:#C9C0D3; font-size:14px; line-height:21px;\">\n                Your check-in was successful, and we're excited to have you at Mingle Get Together 2026.\n              </p>\n\n            </td>\n          </tr>\n\n          <!-- TEAM ASSIGNMENT -->\n          <tr>\n            <td style=\"padding:0 22px 18px;\">\n\n              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"\n                style=\"background-color:#302342; border:1px solid #59436F; border-radius:12px;\">\n                <tr>\n                  <td align=\"center\" style=\"padding:16px 16px;\">\n\n                    <p style=\"margin:0 0 7px; color:#C7B2E9; font-size:10px; line-height:14px; font-weight:700; letter-spacing:1.8px;\">\n                      YOUR TEAM ASSIGNMENT\n                    </p>\n\n                    <h2 style=\"margin:0 0 7px; color:#FFFFFF; font-size:25px; line-height:30px; font-weight:700;\">\n                      {{ $json.team }}\n                    </h2>\n\n                    <p style=\"margin:0; color:#D5CADD; font-size:13px; line-height:19px;\">\n                      You've been assigned to {{ $json.team }} for today's games and activities.\n                    </p>\n\n                  </td>\n                </tr>\n              </table>\n\n            </td>\n          </tr>\n\n          <!-- CLOSING MESSAGE -->\n          <tr>\n            <td align=\"center\" style=\"padding:0 26px 20px;\">\n\n              <p style=\"margin:0 0 9px; color:#D5CADD; font-size:13px; line-height:20px;\">\n                Get ready to meet new people, connect, have fun and make some great memories.\n              </p>\n\n              <p style=\"margin:0 0 13px; color:#D5CADD; font-size:13px; line-height:20px;\">\n                We hope you have an amazing time at Mingle!\n              </p>\n\n              <p style=\"margin:0; color:#FFFFFF; font-size:14px; line-height:20px; font-weight:700;\">\n                The Mingle Team\n              </p>\n\n            </td>\n          </tr>\n\n          <!-- FOOTER -->\n          <tr>\n            <td align=\"center\" style=\"padding:15px 18px; background-color:#15101F; border-top:1px solid #30263F;\">\n\n              <p style=\"margin:0 0 6px; color:#BDA7D8; font-size:10px; line-height:15px; font-weight:700; letter-spacing:1.5px;\">\n                IF YOU LOVE THE META, LET'S MINGLE.\n              </p>\n\n              <p style=\"margin:0; color:#847991; font-size:10px; line-height:15px;\">\n                MINGLE GET TOGETHER 2026\n              </p>\n\n            </td>\n          </tr>\n\n        </table>\n\n      </td>\n    </tr>\n  </table>\n\n</body>\n</html>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1392,
+        672
+      ],
+      "id": "58195c31-e773-4e7c-a307-396ecfa99571",
+      "name": "Send a message1",
+      "webhookId": "bfdc028b-1422-42b5-9640-f90aa368c469",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "rYKYNmrNkhmnvo1h",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w",
+          "mode": "list",
+          "cachedResultName": "Mingle Get Together",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1810370433,
+          "mode": "list",
+          "cachedResultName": "Dashboard",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w/edit#gid=1810370433"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Metric": "Next Team Number",
+            "Total": "={{ $('Code in JavaScript2').item.json.next_team_number }}",
+            "row_number": 5
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "Metric",
+              "displayName": "Metric",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Total",
+              "displayName": "Total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1616,
+        672
+      ],
+      "id": "a6461ced-f9e2-4402-b4e7-d84d04a09fc3",
+      "name": "Update row in sheet3",
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "B53Du3EmJ7QC7qan",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w",
+          "mode": "list",
+          "cachedResultName": "Mingle Get Together",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1810370433,
+          "mode": "list",
+          "cachedResultName": "Dashboard",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ViImPcBAcFabsLtFWgNJ8WawDiphEP2g3vdQYn2F43w/edit#gid=1810370433"
+        },
+        "filtersUI": {
+          "values": []
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1840,
+        672
+      ],
+      "id": "31f63341-4dd7-4bfc-ab7b-4d796d3d69e5",
+      "name": "Google Sheets1",
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "B53Du3EmJ7QC7qan",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst teams = [\n  \"BALLERS\",\n  \"RAGE BAITERS\",\n  \"PARKER LEE\",\n  \"EL NINO\"\n];\n\n// Get all rows from Google Sheets\nconst rows = $('Get row(s) in sheet3').all();\n\n// Find the counter row\nconst counterRow = rows.find(\n  item => item.json.Metric === \"Next Team Number\"\n);\n\nconst currentNumber = Number(counterRow?.json.Total ?? 0);\n\n// Assign team\nconst assignedTeam = teams[currentNumber];\n\n// Calculate next number\nconst nextNumber = (currentNumber + 1) % teams.length;\n\nreturn [{\n  json: {\n    assigned_team: assignedTeam,\n    next_team_number: nextNumber\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        672
+      ],
+      "id": "e91d270f-4852-4067-897e-bedbea61410b",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Switch').item.json.chat_id }}",
+        "text": "=✅ <b>CHECK-IN SUCCESSFUL</b>\n\n👤 <b>{{ $('Append row in sheet').item.json.first_name }}</b>\n📧 {{ $('Append row in sheet').item.json.email }}\n👥 <b>Assigned Team:</b> {{ $('Code in JavaScript2').item.json.assigned_team }}\n\n━━━━━━━━━━━━━━\n\n<b>MINGLE GET TOGETHER 2026</b>\n\n👥 Registered: {{ $('Google Sheets1').all().find(item => item.json.Metric === 'Total Registered').json.Total }}\n✅ Checked In: {{ $('Google Sheets1').all().find(item => item.json.Metric === 'Total Checked In').json.Total }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2064,
+        672
+      ],
+      "id": "0611c38c-b105-47ad-8c07-aca8fcf09cbe",
+      "name": "Send a text message4",
+      "webhookId": "21c069bf-2f6e-40b0-8416-d0204434ee00",
+      "executeOnce": true,
+      "credentials": {
+        "telegramApi": {
+          "id": "soXqcv7feF3yZlrc",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Switch').item.json.chat_id }}",
+        "text": "=⚠️ <b>ALREADY CHECKED IN</b>\n\n👤 <b>{{ $('Code in JavaScript').item.json.guest_name }}</b>\n📧 {{ $('Code in JavaScript').item.json.guest_email }}\n\nThis guest has already been checked in.\n\n<b>MINGLE GET TOGETHER 2026</b>",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        496,
+        480
+      ],
+      "id": "d01ac581-595a-411c-9ccd-ce3666309b1f",
+      "name": "Send a text message6",
+      "webhookId": "21c069bf-2f6e-40b0-8416-d0204434ee00",
+      "executeOnce": true,
+      "credentials": {
+        "telegramApi": {
+          "id": "soXqcv7feF3yZlrc",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.from.id }}",
+        "text": "=🚫 <b>ACCESS DENIED</b>\n\nYou are not authorized to use this bot.\n\nThis bot is exclusively for the Mingle Get Together 2026 check-in team.\n\nPlease contact an event administrator if you need assistance.",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -176,
+        -112
+      ],
+      "id": "d0ee8a29-cd1f-4248-b87e-8da8cb8f6448",
+      "name": "Send a text message5",
+      "webhookId": "21c069bf-2f6e-40b0-8416-d0204434ee00",
+      "executeOnce": true,
+      "credentials": {
+        "telegramApi": {
+          "id": "soXqcv7feF3yZlrc",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message": {
+      "main": [
+        []
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a text message5",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get row(s) in sheet2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Switch1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch1": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet2": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Send a text message6",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet3": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet2": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message1": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet3": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets1": {
+      "main": [
+        [
+          {
+            "node": "Send a text message4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "f2ce6f01-c68a-443c-b130-ecdf0e8a3af8",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5c624b3f759cbf64711c829f81d3b8341784fd86ccf63b1da5e82f7d78ac5379"
+  },
+  "nodeGroups": [],
+  "id": "EkLJDtn5bd8Hqwju",
+  "tags": []
+}
