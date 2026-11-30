@@ -84,10 +84,11 @@ For walk-in attendees, the system collects their names and email addresses, crea
 
 Built for Mingle Get Together 2026.
 
+
 ## Author
 
 **Jeremiah Oche**
 
 AI Automation Specialist | Workflow Automation | Web3
 
-[LinkedIn](https://linkedin.com/in/jeremiah-oche) · [GitHub](https://github.com/)
+[LinkedIn](https://www.linkedin.com/in/jeremiahoche/)
